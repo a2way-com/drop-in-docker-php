@@ -11,7 +11,9 @@ Yeah, just add this package in a sub-directory of your project, do some configur
 - `git`
 - `make`
 - `docker`
-- `docker-compose`
+- Docker Compose v2 (the `docker compose` plugin; the old `docker-compose` v1 command is not supported)
+
+The images used here are multi-arch, so the environment runs on both Intel/AMD64 and Apple Silicon (arm64) machines.
 
 ## Installation
 
@@ -39,14 +41,16 @@ Download this repo as a ZIP, extract it, copy it, and then paste it into your pr
 
 ## Configuring
 
-First, open your shell's "RC File" (Eg: `~/.bashrc` and `~/.zshrc`.), and add the following line to the end of it:
+- Make a copy of `tmp.env` as `.env`, and set `UID` to your user ID (you can get it with `id -u`). The `Makefile` reads `UID` from `.env`, so commands like `make shell` use it.
+- Make copies of all the `tmp.*.env` files in the `env` directory. The resulting copies should have their original copies' names without the "tmp" part (Eg: `tmp.adminer.env` should be copied as `adminer.env`.).
+
+If you prefer to keep `UID` in your shell instead of `.env`, open your shell's "RC File" (Eg: `~/.bashrc` and `~/.zshrc`.) and add the following line to the end of it:
 
 ```bash
-export UID=<Your Linux User ID.>
+export UID
 ```
 
-- Make a copy of `tmp.env` as `.env`.
-- Make copies of all the `tmp.*.env` files in the `env` directory. The resulting copies should have their original copies' names without the "tmp" part (Eg: `tmp.adminer.env` should be copied as `adminer.env`.).
+In bash, `UID` is already set and readonly, so `export UID=<value>` fails; `export UID` just exports the existing value.
 
 ### `.env`
 
@@ -55,13 +59,15 @@ export UID=<Your Linux User ID.>
 | ADMINER_PORT | Port to run Adminer on. |
 | APP_IMAGE | Name to tag _App_ Docker Image with. |
 | APP_VOLUMES_SRC | Path to source code relative to `drop-in-docker-php/docker-compose.yml`. |
-| MAILHOG_SMTP_PORT | Port for MailHog to listen for SMTP traffic. |
-| MAILHOG_UI_PORT | Port for MailHog to expose UI. |
+| MAILPIT_SMTP_PORT | Port for Mailpit to listen for SMTP traffic. |
+| MAILPIT_UI_PORT | Port for Mailpit to expose its UI. |
 | MYSQL_PORT | Port for MySQL to listen to. |
 | PROXY_IMAGE | Name to tag _Proxy_ Docker Image with. |
 | PROXY_PORT | Port for Proxy to listen to HTTP traffic. |
 | STATIC_VOLUMES_PUBLIC | Path to public files directory relative to `drop-in-docker-php/docker-compose.yml`. |
-| UID | Your Linux User ID. |
+| UID | Your user ID. |
+
+If you are upgrading from a version that used MailHog, rename `MAILHOG_SMTP_PORT` and `MAILHOG_UI_PORT` in your existing `.env` to `MAILPIT_SMTP_PORT` and `MAILPIT_UI_PORT`.
 
 ### `env/adminer.env`
 
@@ -112,16 +118,15 @@ Then, go inside the `drop-in-docker-php` directory, and run `make up` to start y
 
 ### Running Laravel
 
-Add the following lines to `Dockerfiles/app.Dockerfile`, just under the `RUN apk --update add shadow` line:
+Laravel 13 requires PHP 8.3 or newer, and the App image ships PHP 8.5. Check which extensions the image already provides:
 
+```bash
+docker compose exec app php -m
 ```
-RUN apk --update add php-session
-RUN apk --update add php-tokenizer
-RUN apk --update add php-xml
-RUN apk --update add php-dom
-RUN apk --update add php-xmlwriter
-RUN apk --update add php-fileinfo
-```
+
+The official PHP image already enables what Laravel needs (session, tokenizer, xml, dom, xmlwriter, fileinfo, mbstring, curl, pdo_mysql, ctype, filter, hash, openssl and pcre). If `php -m` shows something missing, install only that extension in `Dockerfiles/app.Dockerfile`, just under the `RUN apk add --no-cache shadow` line, using `docker-php-ext-install <extension>` (or `pecl install <extension>` for extensions that are not bundled). Rebuild the image afterwards and check `php -m` again.
+
+Laravel's mail settings can point at Mailpit: `MAIL_HOST=mailpit` and `MAIL_PORT=1025`; the caught mail is shown in Mailpit's UI.
 
 ## Extending
 
