@@ -1,3 +1,5 @@
+-include .env
+
 down:
 	docker compose down --remove-orphans
 shell:

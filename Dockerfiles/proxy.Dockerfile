@@ -1,2 +1,2 @@
-FROM nginx:1.24.0-alpine3.17
+FROM nginx:1.30.9-alpine3.24
 COPY ./fs/proxy/ /
